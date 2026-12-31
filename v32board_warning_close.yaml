@@ -1,0 +1,80 @@
+---
+# v32board.yaml with warning_close.yaml, built from the files in this folder. base.yaml names the standard
+# component on GitHub, so point it to this folder first, or the build fails on on_warning_close:
+#   python3 scripts/update_refs_for_ci.py
+#   esphome compile v32board_warning_close.yaml
+# The names are those of v32board.yaml: Home Assistant keeps the device and its entities, and ratgdo its
+# Wi-Fi, client ID and rolling code. Without dashboard_import, so that ESPHome Device Builder does not offer
+# to replace this with the standard firmware.
+
+substitutions:
+  id_prefix: ratgdo32
+  friendly_name: "ratgdo32"
+  uart_tx_pin: GPIO17
+  uart_rx_pin: GPIO21
+  input_obst_pin:
+    number: GPIO4
+    mode: INPUT_PULLUP
+    inverted: true
+  status_door_pin: GPIO26
+  status_obstruction_pin: GPIO25
+  dry_contact_open_pin: GPIO13
+  dry_contact_close_pin: GPIO14
+  dry_contact_light_pin: GPIO27
+
+web_server:
+  local: true
+
+esphome:
+  name: ${id_prefix}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  min_version: 2026.12.3
+  project:
+    name: ratgdo.v32board_secplus2
+    version: "4292-warning.2"
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+packages:
+  base: !include base.yaml
+  warning_close: !include warning_close.yaml
+
+switch:
+  - platform: ratgdo
+    id: ${id_prefix}_led
+    type: led
+    pin:
+      number: GPIO2
+      ignore_strapping_warning: true
+    name: "LED"
+    entity_category: config
+
+sensor:
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 120s
+
+# Sync time with Home Assistant.
+time:
+  - platform: homeassistant
+    id: homeassistant_time
+
+api:
+  id: api_server
+
+improv_serial:
+
+improv_ble:
+  authorizer: none
+
+wifi:
+  ap:
+    ssid: "ratgdo"
+
+captive_portal:
+
+logger:

@@ -266,6 +266,7 @@ CONF_DISCRETE_CONTROLS = "discrete_controls"
 CONF_RATGDO_ID = "ratgdo_id"
 
 CONF_ON_SYNC_FAILED = "on_sync_failed"
+CONF_ON_WARNING_CLOSE = "on_warning_close"
 
 PROTOCOL_SECPLUSV1 = "secplusv1"
 PROTOCOL_SECPLUSV2 = "secplusv2"
@@ -403,6 +404,11 @@ def validate_protocol(config: ConfigType) -> ConfigType:
     ):
         raise cv.Invalid(
             f"{CONF_EMULATE_WALL_PANEL} is only valid with protocol secplusv1"
+        )
+
+    if CONF_ON_WARNING_CLOSE in config and config[CONF_PROTOCOL] != PROTOCOL_SECPLUSV2:
+        raise cv.Invalid(
+            f"{CONF_ON_WARNING_CLOSE} is only valid with protocol secplusv2"
         )
 
     if config[CONF_PROTOCOL] == PROTOCOL_DRYCONTACT:
@@ -561,6 +567,10 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_DISCRETE_CONTROLS, default=False): cv.boolean,
             # The hub runs only one automation
             cv.Optional(CONF_ON_SYNC_FAILED): automation.validate_automation(
+                single=True
+            ),
+            # Compiles in the warning close, Security+ 2.0 only
+            cv.Optional(CONF_ON_WARNING_CLOSE): automation.validate_automation(
                 single=True
             ),
             cv.Optional(CONF_PROTOCOL, default=PROTOCOL_SECPLUSV2): cv.one_of(
@@ -722,6 +732,13 @@ async def to_code(config: ConfigType) -> None:
             [],
             conf,
             params=[],  # a plain function, also for actions that need objects
+        )
+
+    if conf := config.get(CONF_ON_WARNING_CLOSE):
+        cg.add_define("RATGDO_USE_WARNING_CLOSE")
+        args = [(cg.const_char_ptr, "status"), (cg.bool_, "problem")]
+        await automation.build_callback_automation(
+            var, "set_on_warning_close", args, conf, params=args
         )
 
     await cg.add_variable(var.set_uart, config.get(CONF_UART_ID))

@@ -10,6 +10,11 @@
 namespace esphome::ratgdo::secplus2 {
 
 template<typename Host> bool Secplus2Ttc<Host>::ttc_send_due_(const Command &cmd) {
+#ifdef RATGDO_USE_WARNING_CLOSE
+  if (cmd.type() == CommandType::TTC_SET_LIMIT && this->host_()->warning_close_active_()) {
+    return this->host_()->warning_send_due_();
+  }
+#endif
   if (this->ttc_flags_.phase != TtcPhase::LIMIT_QUEUED || !is_ttc_limit_packet(cmd) ||
       this->ttc_limit_allowed_or_warn_()) {
     return true;
@@ -57,6 +62,12 @@ void Secplus2Ttc<Host>::warn_not_sent(const LogString *what, const LogString *wh
 }
 
 template<typename Host> bool Secplus2Ttc<Host>::ttc_idle_or_warn_(const LogString *what) const {
+#ifdef RATGDO_USE_WARNING_CLOSE
+  if (static_cast<const Host *>(this)->warning_close_active_()) {
+    warn_not_sent(what, LOG_STR("a warning close is not finished"));
+    return false;
+  }
+#endif
   if (this->ttc_flags_.phase == TtcPhase::IDLE) {
     return true;
   }
@@ -168,6 +179,9 @@ template<typename Host> void Secplus2Ttc<Host>::queue_ttc_toggle_() {
 }
 
 template<typename Host> void Secplus2Ttc<Host>::ttc_packet_sent_(const Command &cmd) {
+#ifdef RATGDO_USE_WARNING_CLOSE
+  this->host_()->warning_packet_sent_(cmd);
+#endif
   if (cmd.type() == CommandType::TTC_GET_LIMIT) {
     this->ttc_flags_.limit_query_queued = false;
   }
@@ -203,6 +217,9 @@ template<typename Host> void Secplus2Ttc<Host>::ttc_read_back_(bool limit, uint3
 }
 
 template<typename Host> void Secplus2Ttc<Host>::ttc_queue_flushed_() {
+#ifdef RATGDO_USE_WARNING_CLOSE
+  this->host_()->warning_queue_flushed_();
+#endif
   this->ttc_flags_.limit_query_queued = false;  // it is gone
   const TtcPhase phase = this->ttc_flags_.phase;
   if (phase == TtcPhase::TOGGLE_QUEUED || phase == TtcPhase::LIMIT_QUEUED) {
@@ -242,6 +259,9 @@ template<typename Host> void Secplus2Ttc<Host>::ttc_state_received_(const Comman
   this->parent_()->cancel_timeout(scheduler_ids::TIMEOUT_TTC_COUNTING_CHECK);
   const TtcState was = *this->parent_()->ttc_state;
   this->parent_()->received(state);
+#ifdef RATGDO_USE_WARNING_CLOSE
+  this->host_()->warning_ttc_state_(state);
+#endif
   if (this->ttc_flags_.phase == TtcPhase::IDLE) {
     // With no request, TIMEOUT_TTC_QUERY retries the sync's state query: answered
     this->parent_()->cancel_timeout(scheduler_ids::TIMEOUT_TTC_QUERY);
@@ -319,8 +339,21 @@ template<typename Host> void Secplus2Ttc<Host>::ttc_check_received_() {
   this->host_()->drop_queued_(CommandType::TTC_STATE);
   // Later, so a paired wall control answers first; the opener reports Counting after its check
   this->parent_()->set_timeout(scheduler_ids::TIMEOUT_TTC_ANSWER, TTC_ANSWER_DELAY_MS, [this] {
+#ifdef RATGDO_USE_WARNING_CLOSE
+    if (this->host_()->warning_turning_off_()) {
+      // Unanswered, the opener turns the timer off by itself and does not close the door
+      ESP_LOGI(TAG, "Auto close check not answered: the warning close has ended");
+      return;
+    }
+#endif
     const TtcState state = *this->parent_()->ttc_state;
-    if (state == TtcState::TTC_ENABLED_COUNTING) {
+#ifdef RATGDO_USE_WARNING_CLOSE
+    // Its Counting report may still be on the way, and the short time leaves no second chance
+    const bool counting = state == TtcState::TTC_ENABLED_COUNTING || this->host_()->warning_running_();
+#else
+    const bool counting = state == TtcState::TTC_ENABLED_COUNTING;
+#endif
+    if (counting) {
       ESP_LOGI(TAG, "Answering the opener's auto close check as a wall control");
       this->host_()->queue_command_(ttc_command(CommandType::TTC_STATE, TTC_WALL_CONTROL_ACK));
     } else if (ttc_is_active(state) && this->ttc_countdown_ms_ != 0 &&
@@ -341,6 +374,9 @@ template<typename Host> void Secplus2Ttc<Host>::ttc_limit_received_(uint16_t sec
     this->ttc_flags_.limit_owed = false;  // a reply that comes while the query waits answers an earlier one
   }
   this->parent_()->received(TtcLimit{seconds});
+#ifdef RATGDO_USE_WARNING_CLOSE
+  this->host_()->warning_ttc_seconds_(seconds, /* countdown= */ false);
+#endif
   if (!this->ttc_confirming_with_(CommandType::TTC_GET_LIMIT)) {
     return;
   }
@@ -362,6 +398,9 @@ template<typename Host> void Secplus2Ttc<Host>::ttc_countdown_received_(uint16_t
   auto &host = *this->host_();
   host.sync_reply_received();
   this->ttc_countdown_ms_ = host.loop_time_() | 1;
+#ifdef RATGDO_USE_WARNING_CLOSE
+  host.warning_ttc_seconds_(seconds, /* countdown= */ true);
+#endif
   const TtcState state = *this->parent_()->ttc_state;
   if (!ttc_countdown_shown(state, seconds)) {
     ESP_LOGD(TAG, "TTC countdown %us ignored: the state is %s", seconds, LOG_STR_ARG(ttc_state_log_str(state)));

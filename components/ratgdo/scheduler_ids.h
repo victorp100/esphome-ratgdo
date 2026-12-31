@@ -36,6 +36,7 @@ enum : uint32_t {
   TIMEOUT_DOOR_LEAVING,  // DryContactDoor: the wait for the encoder's first steps, or for a limit switch after a press
                          // sent the door from its end, or back to it
   TIMEOUT_DRY_CONTACT_PRESS,  // DryContactDoor: a press's release, then the gap before the next
+  TIMEOUT_WARNING_CLOSE,       // Secplus2WarningClose: its check of the door and the timer
   TIMER_ID_END,               // keep last: the harness of tests/door_control looks names up below it
 };
 

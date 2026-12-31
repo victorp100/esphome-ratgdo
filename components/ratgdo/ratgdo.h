@@ -156,6 +156,39 @@ class RATGDOComponent : public Component,
   void set_distance_measurement(int16_t distance);
 #endif
 
+#ifdef RATGDO_USE_WARNING_CLOSE
+  // Ahead of DoorControl's: with "warn before closing" on, a close goes through the opener's warning.
+  // Open, Stop and Toggle call off a warning that runs
+  void door_close() {
+    if (!this->protocol_.warning_takes_close()) {
+      DoorControl::door_close();
+    }
+  }
+  void door_toggle() {
+    if (!this->protocol_.warning_takes_toggle()) {
+      DoorControl::door_toggle();
+    }
+  }
+  void door_open() {
+    this->protocol_.cancel_warning_close();
+    DoorControl::door_open();
+  }
+  void door_stop() {
+    this->protocol_.cancel_warning_close();
+    DoorControl::door_stop();
+  }
+  void door_move_to_position(float position) {
+    if (!this->protocol_.warning_takes_move(position)) {
+      DoorControl::door_move_to_position(position);
+    }
+  }
+  void set_warn_before_closing(bool on) { this->protocol_.set_warn_before_closing(on); }
+  void set_warning_close_seconds(float seconds) { this->protocol_.set_warning_close_seconds(seconds); }
+  // What a warning close does, for on_warning_close's actions; problem when the user has to know
+  void set_on_warning_close(void (*fn)(const char *const &, const bool &)) { this->on_warning_close_ = fn; }
+  void warning_close_report(const char *status, bool problem);
+#endif
+
   // Binary sensor platform: each configured type's generated function (cg.HubFunction) subscribes here.
   // Like every publisher below, it gets the value from the main loop (publish_deferred()), so these
   // can be set from generated code before setup() runs.
@@ -284,6 +317,10 @@ class RATGDOComponent : public Component,
   InternalGPIOPin *input_gdo_pin_;
 #ifdef RATGDO_USE_ON_SYNC_FAILED
   void (*on_sync_failed_)(){nullptr};  // null again once it has run
+#endif
+
+#ifdef RATGDO_USE_WARNING_CLOSE
+  void (*on_warning_close_)(const char *const &, const bool &){nullptr};
 #endif
 
   ObstructionInput obstruction_input_;

@@ -1,0 +1,66 @@
+---
+# The opener's own warning before every close ratgdo makes, for a Security+ 2.0 board with base.yaml.
+# Its switch is On from the start; Off closes the door without the warning, as the standard firmware does.
+
+esphome:
+  on_boot:
+    then:
+      - text_sensor.template.publish:
+          id: ${id_prefix}_warning_close_status
+          state: "Ready"
+
+ratgdo:
+  id: ${id_prefix}
+  on_warning_close:
+    then:
+      - text_sensor.template.publish:
+          id: ${id_prefix}_warning_close_status
+          state: !lambda return status;
+      - if:
+          condition:
+            lambda: return problem;
+          then:
+            - homeassistant.service:
+                service: persistent_notification.create
+                data:
+                  title: "Garage door (${friendly_name})"
+                  message: !lambda return status;
+                  notification_id: "esphome_ratgdo_${id_prefix}_warning_close"
+
+switch:
+  - platform: template
+    id: ${id_prefix}_warn_before_closing
+    name: "Warn before closing"
+    icon: mdi:bullhorn-outline
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - lambda: id(${id_prefix}).set_warn_before_closing(true);
+    turn_off_action:
+      - lambda: id(${id_prefix}).set_warn_before_closing(false);
+
+number:
+  # What the opener's timer is set to. Its warning of about 8 s comes after it
+  - platform: template
+    id: ${id_prefix}_warning_close_seconds
+    name: "Warning start delay"
+    icon: mdi:timer-cog-outline
+    entity_category: config
+    unit_of_measurement: "s"
+    mode: box
+    min_value: 1
+    max_value: 60
+    step: 1
+    initial_value: 3
+    optimistic: true
+    restore_value: true
+    on_value:
+      - lambda: id(${id_prefix}).set_warning_close_seconds(x);
+
+text_sensor:
+  - platform: template
+    id: ${id_prefix}_warning_close_status
+    name: "Closing warning status"
+    icon: mdi:garage-alert-variant
+    entity_category: diagnostic

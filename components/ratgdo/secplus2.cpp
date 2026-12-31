@@ -28,7 +28,18 @@ void Secplus2::setup(RATGDOComponent *ratgdo, InternalGPIOPin *rx_pin, InternalG
 
   this->last_status_ms_ = this->loop_time_();
   this->start_status_watchdog_();
+#ifdef RATGDO_USE_WARNING_CLOSE
+  this->warning_close_pref_ = global_preferences->make_preference<bool>(fnv1_hash("ratgdo_warning_close"));
+  bool interrupted = false;
+  this->warning_close_setup_(this->warning_close_pref_.load(&interrupted) && interrupted);
+#endif
 }
+
+#ifdef RATGDO_USE_WARNING_CLOSE
+bool Secplus2::save_warning_close_(bool running) {
+  return this->warning_close_pref_.save(&running) && global_preferences->sync();
+}
+#endif
 
 void Secplus2::wake_loop_() { App.wake_loop_threadsafe(); }
 
@@ -154,12 +165,16 @@ void Secplus2::set_client_id(uint32_t client_id) { this->client_id_ = client_id;
 // Secplus2's packet reader (secplus2_receive.h)
 #include "secplus2_receive_impl.h"
 #include "secplus2_ttc_impl.h"
+#include "secplus2_warning_close_impl.h"
 
 namespace esphome::ratgdo::secplus2 {
 template class Secplus2Door<Secplus2>;
 template class Secplus2Transmit<Secplus2>;
 template class Secplus2Receive<Secplus2>;
 template class Secplus2Ttc<Secplus2>;
+#ifdef RATGDO_USE_WARNING_CLOSE
+template class Secplus2WarningClose<Secplus2>;
+#endif
 }  // namespace esphome::ratgdo::secplus2
 
 #endif  // PROTOCOL_SECPLUSV2

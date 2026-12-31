@@ -159,6 +159,11 @@ template<typename Host> void Secplus2Door<Host>::handle_command_(const Command &
       this->motor_on_received_();
       return;
     case CommandType::DOOR_ACTION:
+#ifdef RATGDO_USE_WARNING_CLOSE
+      if ((cmd.byte1 & 1) == DOOR_BUTTON_PRESSED) {
+        this->host_()->warning_wall_press_();
+      }
+#endif
       ratgdo->received((cmd.byte1 & 1) == DOOR_BUTTON_PRESSED ? ButtonState::PRESSED : ButtonState::RELEASED);
       return;
     case CommandType::MOTION:

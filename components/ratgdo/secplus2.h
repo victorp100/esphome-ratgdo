@@ -5,6 +5,7 @@
 #include "esphome/core/application.h"
 #include "esphome/core/gpio.h"
 #include "esphome/core/optional.h"
+#include "esphome/core/preferences.h"
 
 #include "common.h"
 #include "observable.h"
@@ -13,6 +14,7 @@
 #include "secplus2_receive.h"
 #include "secplus2_transmit.h"
 #include "secplus2_ttc.h"
+#include "secplus2_warning_close.h"
 #include "secplus_uart.h"
 
 namespace esphome::ratgdo {
@@ -31,11 +33,17 @@ static constexpr uint32_t ROLLING_CODE_MASK = 0xfffffff;  // 28 bits
 class Secplus2 final : public Secplus2Door<Secplus2>,
                        public Secplus2Receive<Secplus2>,
                        public Secplus2Ttc<Secplus2>,
+#ifdef RATGDO_USE_WARNING_CLOSE
+                       public Secplus2WarningClose<Secplus2>,
+#endif
                        public SecplusUart {
   friend class Secplus2Door<Secplus2>;
   friend class Secplus2Transmit<Secplus2>;
   friend class Secplus2Receive<Secplus2>;
   friend class Secplus2Ttc<Secplus2>;
+#ifdef RATGDO_USE_WARNING_CLOSE
+  friend class Secplus2WarningClose<Secplus2>;
+#endif
 
  public:
   void setup(RATGDOComponent *ratgdo, InternalGPIOPin *rx_pin, InternalGPIOPin *tx_pin);
@@ -71,6 +79,12 @@ class Secplus2 final : public Secplus2Door<Secplus2>,
   optional<Command> decode_packet_(const WirePacket &packet) const;
 
   void start_status_watchdog_();
+
+#ifdef RATGDO_USE_WARNING_CLOSE
+  // Written to flash at once: a power cut may come next
+  bool save_warning_close_(bool running);
+  ESPPreferenceObject warning_close_pref_;
+#endif
 
   // Pointers (4-byte aligned)
   RATGDOComponent *ratgdo_;

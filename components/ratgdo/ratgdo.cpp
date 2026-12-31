@@ -72,6 +72,19 @@ void RATGDOComponent::sync_failed() {
 #endif
 }
 
+#ifdef RATGDO_USE_WARNING_CLOSE
+void RATGDOComponent::warning_close_report(const char *status, bool problem) {
+  if (problem) {
+    ESP_LOGW(TAG, "Warning close: %s", status);
+  } else {
+    ESP_LOGI(TAG, "Warning close: %s", status);
+  }
+  if (this->on_warning_close_ != nullptr) {
+    this->on_warning_close_(status, problem);
+  }
+}
+#endif
+
 void RATGDOComponent::dump_config() {
   ESP_LOGCONFIG(TAG, "Setting up RATGDO...");
   LOG_PIN("  Output GDO Pin: ", this->output_gdo_pin_);
