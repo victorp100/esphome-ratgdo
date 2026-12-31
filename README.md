@@ -1,3 +1,34 @@
+# ratgdo with a warning before closing
+
+This is an unofficial fork of [ratgdo for ESPHome](https://github.com/ratgdo/esphome-ratgdo). It adds one thing: when you close the door from Home Assistant or Apple Home, the garage door opener beeps and flashes its lights for about 8 seconds before the door moves. The sound and lights are the opener's own, so the board needs no buzzer.
+
+**How it works:** ratgdo sets the opener's auto close timer to a few seconds. When the timer ends, the opener gives its warning and closes the door. ratgdo then turns the timer off and checks that the opener reports it off.
+
+**New in Home Assistant:**
+
+- **Warn before closing**: on by default. Turn it off to close the door without the warning, as the standard firmware does.
+- **Warning start delay**: how long the opener waits before it starts to beep, 3 seconds by default.
+- **Closing warning status**: what the warning is doing, or why the door didn't close.
+
+**Good to know:**
+
+- It needs a Security+ 2.0 opener. It has been tested on one Chamberlain opener with a yellow learn button and a ratgdo32 board. Other openers may not accept such a short timer; the door should then stay open.
+- While the warning is on, ratgdo only closes a door that is fully open, with nothing blocking the sensor beam and **Auto close time** set to Off. It can't close the door partway.
+- Opening, the wall button and the remotes work as before. Pressing one during the warning cancels the close.
+
+**To install it**, build it yourself with ESPHome 2026.12.3 or newer. The web installer linked below installs the standard firmware, without the warning.
+
+```sh
+git clone -b warn-before-closing https://github.com/victorp100/esphome-ratgdo
+cd esphome-ratgdo
+python3 scripts/update_refs_for_ci.py
+esphome run v32board_warning_close.yaml
+```
+
+Everything below is the original project's README.
+
+---
+
 <div align="center">
 
 # ratgdo for ESPHome
